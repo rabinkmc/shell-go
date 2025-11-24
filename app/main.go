@@ -39,7 +39,7 @@ func main() {
 			if found {
 				fmt.Printf("%s is a shell builtin\n", args[1])
 			} else {
-				fmt.Println("invalid command: not found")
+				fmt.Printf("%s: not found", args[1])
 			}
 		} else {
 			fmt.Println(args_str + ": command not found")
