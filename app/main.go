@@ -10,7 +10,7 @@ import (
 func main() {
 	for {
 		fmt.Fprint(os.Stdout, "$ ")
-		command, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		args_str, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		if err != nil {
 
 			fmt.Fprintln(os.Stderr, "Error reading input:", err)
@@ -18,10 +18,18 @@ func main() {
 			os.Exit(1)
 
 		}
-		command = strings.TrimSpace(command)
-		if command == "exit" {
+		args_str = strings.TrimSpace(args_str)
+		var args []string
+		args = strings.Split(args_str, " ")
+		cmd := args[0]
+
+		if cmd == "exit" {
 			os.Exit(0)
+		} else if cmd == "echo" {
+			fmt.Println(args_str[len("echo"):])
+		} else {
+			fmt.Println(args_str + ": command not found")
 		}
-		fmt.Println(command + ": command not found")
+
 	}
 }
