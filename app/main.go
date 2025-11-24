@@ -26,7 +26,7 @@ func main() {
 		if cmd == "exit" {
 			os.Exit(0)
 		} else if cmd == "echo" {
-			fmt.Println(args_str[len("echo"):])
+			fmt.Println(strings.Join(args[1:], " "))
 		} else {
 			fmt.Println(args_str + ": command not found")
 		}
