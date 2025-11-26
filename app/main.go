@@ -101,6 +101,15 @@ func (shell *Shell) handlePwd() {
 }
 
 func (shell *Shell) handleCd(path string) {
+	homepath := os.Getenv("HOME")
+	if path[0] == '~' {
+		if len(path) == 1 {
+			path = homepath
+		} else {
+			path = filepath.Join(os.Getenv("HOME"), path[1:])
+		}
+
+	}
 	err := os.Chdir(path)
 	if err != nil {
 		fmt.Printf("cd: %s: No such file or directory\n", path)
