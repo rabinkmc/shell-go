@@ -32,13 +32,13 @@ func (shell *Shell) handleType(args []string) {
 	}
 	cmd := args[0]
 	paths := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
-	fmt.Println(paths)
 	// iterate over directories
 	for _, dir := range paths {
 		// get all the files in a directory
 		files, err := os.ReadDir(dir)
 		if err != nil {
-			log.Fatal(err)
+			continue
+			// log.Fatal(err)
 		}
 		for _, file := range files {
 			// skip if directory
