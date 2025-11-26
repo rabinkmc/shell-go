@@ -31,7 +31,7 @@ func (shell *Shell) handleType(args []string) {
 		return
 	}
 	cmd := args[0]
-	paths := strings.Split(os.Getenv("PATH"), ":")
+	paths := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
 	// iterate over directories
 	for _, dir := range paths {
 		// get all the files in a directory
