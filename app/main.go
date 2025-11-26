@@ -119,7 +119,7 @@ func main() {
 				fmt.Println(cmd + ": command not found")
 				continue
 			}
-			shell.runExecutable(filepath, args[1:])
+			shell.runExecutable(cmd, args[1:])
 
 		}
 
