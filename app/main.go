@@ -86,6 +86,7 @@ func (shell *Shell) handleType(args []string) {
 	filePath := shell.findExecutable(cmd)
 	if filePath != "" {
 		fmt.Printf("%s is %s\n", cmd, filePath)
+		return
 	}
 	fmt.Printf("%s: not found\n", cmd)
 }
