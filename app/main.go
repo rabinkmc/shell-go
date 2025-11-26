@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -16,22 +17,8 @@ func NewShell() *Shell {
 	return &Shell{builtins: []string{"exit", "echo", "type"}}
 }
 
-func (shell *Shell) handleType(args []string) {
-	is_builtin := false
-	for i := range shell.builtins {
-		if shell.builtins[i] == args[0] {
-			is_builtin = true
-			break
-		}
-	}
-
-	if is_builtin {
-		fmt.Printf("%s is a shell builtin\n", args[0])
-		return
-	}
-	cmd := args[0]
+func (shell *Shell) findExecutable(cmd string) string {
 	paths := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
-	// iterate over directories
 	for _, dir := range paths {
 		// get all the files in a directory
 		files, err := os.ReadDir(dir)
@@ -62,10 +49,43 @@ func (shell *Shell) handleType(args []string) {
 			// 100 || 010 || 001 -> 111
 			if mode&0111 != 0 {
 				fullPath := filepath.Join(dir, filename)
-				fmt.Printf("%s is %s\n", cmd, fullPath)
-				return
+				return fullPath
 			}
 		}
+	}
+	return ""
+
+}
+func (shell *Shell) runExecutable(filepath string, args []string) {
+	command := exec.Command(filepath, args...)
+	out, _ := command.CombinedOutput() // captures stdout + stderr together
+
+	// You decide how to print it:
+	fmt.Fprintf(os.Stdout, "%s", out) // print output as-is
+
+	// if err != nil {
+	// 	fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+	// }
+
+}
+
+func (shell *Shell) handleType(args []string) {
+	is_builtin := false
+	for i := range shell.builtins {
+		if shell.builtins[i] == args[0] {
+			is_builtin = true
+			break
+		}
+	}
+
+	if is_builtin {
+		fmt.Printf("%s is a shell builtin\n", args[0])
+		return
+	}
+	cmd := args[0]
+	filePath := shell.findExecutable(cmd)
+	if filePath != "" {
+		fmt.Printf("%s is %s\n", cmd, filePath)
 	}
 	fmt.Printf("%s: not found\n", cmd)
 }
@@ -94,7 +114,13 @@ func main() {
 		} else if cmd == "type" {
 			shell.handleType(args[1:])
 		} else {
-			fmt.Println(args_str + ": command not found")
+			filepath := shell.findExecutable(cmd)
+			if filepath == "" {
+				fmt.Println(cmd + ": command not found")
+				continue
+			}
+			shell.runExecutable(filepath, args[1:])
+
 		}
 
 	}
