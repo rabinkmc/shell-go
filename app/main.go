@@ -15,7 +15,7 @@ type Shell struct {
 }
 
 func NewShell() *Shell {
-	return &Shell{builtins: []string{"exit", "echo", "type", "pwd"}}
+	return &Shell{builtins: []string{"exit", "echo", "type", "pwd", "cd"}}
 }
 
 func (shell *Shell) findExecutable(cmd string) string {
@@ -100,6 +100,13 @@ func (shell *Shell) handlePwd() {
 	fmt.Println(wd)
 }
 
+func (shell *Shell) handleCd(path string) {
+	err := os.Chdir(path)
+	if err != nil {
+		fmt.Printf("cd: %s: No such file or directory\n", path)
+	}
+}
+
 func main() {
 	shell := NewShell()
 	for {
@@ -125,6 +132,8 @@ func main() {
 			shell.handleType(args[1:])
 		} else if cmd == "pwd" {
 			shell.handlePwd()
+		} else if cmd == "cd" {
+			shell.handleCd(args[1])
 		} else {
 			filepath := shell.findExecutable(cmd)
 			if filepath == "" {
