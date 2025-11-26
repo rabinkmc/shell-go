@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,7 +15,7 @@ type Shell struct {
 }
 
 func NewShell() *Shell {
-	return &Shell{builtins: []string{"exit", "echo", "type"}}
+	return &Shell{builtins: []string{"exit", "echo", "type", "pwd"}}
 }
 
 func (shell *Shell) findExecutable(cmd string) string {
@@ -91,6 +92,14 @@ func (shell *Shell) handleType(args []string) {
 	fmt.Printf("%s: not found\n", cmd)
 }
 
+func (shell *Shell) handlePwd() {
+	wd, err := os.Getwd()
+	if err != nil {
+		log.Printf("error: %v", err)
+	}
+	fmt.Println(wd)
+}
+
 func main() {
 	shell := NewShell()
 	for {
@@ -114,6 +123,8 @@ func main() {
 			fmt.Println(strings.Join(args[1:], " "))
 		} else if cmd == "type" {
 			shell.handleType(args[1:])
+		} else if cmd == "pwd" {
+			shell.handlePwd()
 		} else {
 			filepath := shell.findExecutable(cmd)
 			if filepath == "" {
