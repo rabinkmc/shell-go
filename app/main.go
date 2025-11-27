@@ -168,10 +168,6 @@ func main() {
 		args_str = strings.TrimSpace(args_str)
 		var args []string
 		args = argParser(args_str)
-		for _, arg := range args {
-			fmt.Printf("%s\n", arg)
-
-		}
 		cmd := args[0]
 
 		if cmd == "exit" {
