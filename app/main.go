@@ -116,6 +116,43 @@ func (shell *Shell) handleCd(path string) {
 	}
 }
 
+func argParser(arg_string string) []string {
+	n := len(arg_string)
+	i := 0
+	inside_quotes := false
+	var results []string
+	b := ""
+	for i < n {
+		ch := arg_string[i]
+		if ch != '\'' && ch != ' ' {
+			b = b + string(ch)
+			i = i + 1
+			continue
+		}
+		if ch == '\'' {
+			inside_quotes = !inside_quotes
+			i = i + 1
+			continue
+		}
+		// now we have a space
+		if inside_quotes {
+			b = b + string(ch)
+			i = i + 1
+		} else {
+			for (i < n) && (ch == ' ') {
+				i = i + 1
+				ch = arg_string[i]
+			}
+			results = append(results, b)
+			b = ""
+		}
+	}
+	if b != " " {
+		results = append(results, b)
+	}
+	return results
+}
+
 func main() {
 	shell := NewShell()
 	for {
@@ -130,7 +167,11 @@ func main() {
 		}
 		args_str = strings.TrimSpace(args_str)
 		var args []string
-		args = strings.Split(args_str, " ")
+		args = argParser(args_str)
+		for _, arg := range args {
+			fmt.Printf("%s\n", arg)
+
+		}
 		cmd := args[0]
 
 		if cmd == "exit" {
