@@ -57,16 +57,31 @@ func (shell *Shell) findExecutable(cmd string) string {
 	return ""
 
 }
+
+func (shell *Shell) redirectOutput(args []string) {
+	var out_file *os.File
+	n := len(args)
+	if len(args) >= 2 {
+		token := args[n-2]
+		if token == "1>" || token == ">" {
+			var err error
+			out_file, err = os.Create(args[n-1])
+			if err != nil {
+				return
+			}
+			os.Stdout = out_file
+			return
+		}
+	}
+}
+
 func (shell *Shell) runExecutable(filepath string, args []string) {
 	command := exec.Command(filepath, args...)
-	out, _ := command.CombinedOutput() // captures stdout + stderr together
+	out, _ := command.CombinedOutput()
 
-	// You decide how to print it:
-	fmt.Fprintf(os.Stdout, "%s", out) // print output as-is
+	// check if you need redirection
 
-	// if err != nil {
-	// 	fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-	// }
+	fmt.Fprintf(os.Stdout, "%s", out)
 
 }
 
@@ -125,7 +140,6 @@ func argParser(arg_string string) []string {
 	b := ""
 	for i < n {
 		ch := arg_string[i]
-		// it is just a literal character
 		// if we are outside the quotes
 		if ch == '\\' && (!inside_double_quote && !inside_single_quote) {
 			b = b + string(arg_string[i+1])
@@ -190,7 +204,11 @@ func main() {
 		var args []string
 		args = argParser(args_str)
 		cmd := args[0]
-
+		origStdout := os.Stdout
+		shell.redirectOutput(args)
+		if os.Stdout != origStdout {
+			args = args[:len(args)-2]
+		}
 		if cmd == "exit" {
 			os.Exit(0)
 		} else if cmd == "echo" {
@@ -205,11 +223,10 @@ func main() {
 			filepath := shell.findExecutable(cmd)
 			if filepath == "" {
 				fmt.Println(cmd + ": command not found")
-				continue
+			} else {
+				shell.runExecutable(cmd, args[1:])
 			}
-			shell.runExecutable(cmd, args[1:])
-
 		}
-
+		os.Stdout = origStdout
 	}
 }
