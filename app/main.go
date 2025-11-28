@@ -63,24 +63,26 @@ func (shell *Shell) redirection(args []string) {
 	var out_file *os.File
 	n := len(args)
 	var err error
-	if len(args) >= 2 {
-		token := args[n-2]
-		if token == "1>" || token == ">" {
-			out_file, err = os.Create(args[n-1])
-			if err != nil {
-				return
-			}
-			os.Stdout = out_file
-			return
-		}
-		if token == "2>" {
-			out_file, err = os.Create(args[n-1])
-			if err != nil {
-				return
-			}
-			os.Stderr = out_file
-			return
-		}
+	if len(args) < 2 {
+		return
+	}
+	token := args[n-2]
+	switch token {
+	case "1>", ">":
+		out_file, err = os.Create(args[n-1])
+		os.Stdout = out_file
+	case "2>":
+		out_file, err = os.Create(args[n-1])
+		os.Stderr = out_file
+	case "1>>", ">>":
+		out_file, err = os.OpenFile(args[n-1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		os.Stdout = out_file
+	case "2>>":
+		out_file, err = os.OpenFile(args[n-1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		os.Stderr = out_file
+	}
+	if err != nil {
+		log.Printf("error: %v", err)
 	}
 }
 
