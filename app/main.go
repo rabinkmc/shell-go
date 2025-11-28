@@ -119,23 +119,30 @@ func (shell *Shell) handleCd(path string) {
 func argParser(arg_string string) []string {
 	n := len(arg_string)
 	i := 0
-	inside_quotes := false
+	inside_single_quote := false
+	inside_double_quote := false
 	var results []string
 	b := ""
 	for i < n {
 		ch := arg_string[i]
-		if ch != '\'' && ch != ' ' {
+		// it is just a literal character
+		if ch != '"' && ch != '\'' && ch != ' ' {
 			b = b + string(ch)
 			i = i + 1
 			continue
 		}
 		if ch == '\'' {
-			inside_quotes = !inside_quotes
+			inside_single_quote = !inside_single_quote
+			i = i + 1
+			continue
+		}
+		if ch == '"' {
+			inside_double_quote = !inside_double_quote
 			i = i + 1
 			continue
 		}
 		// now we have a space
-		if inside_quotes {
+		if inside_single_quote || inside_double_quote {
 			b = b + string(ch)
 			i = i + 1
 		} else {

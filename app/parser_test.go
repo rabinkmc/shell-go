@@ -1,22 +1,63 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 )
 
-func TestParser(t *testing.T) {
-	got := argParser("echo 'hello from' the")
-	want := []string{"echo", "hello from", "the"}
-
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%v; want %v", got, want)
+func TestSingleQuote(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{
+			name: "single quote",
+			in:   "echo 'hello from' the",
+			want: []string{"echo", "hello from", "the"},
+		},
+		{
+			name: "adjacent single quote",
+			in:   "'hello''world'",
+			want: []string{"helloworld"},
+		},
 	}
 
-	got = argParser("'hello''world'")
-	want = []string{"helloworld"}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := argParser(tt.in)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("argParser(%q) = %v; want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
 
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%v; want %v", got, want)
+func TestDoubleQuote(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{
+			name: "double quote",
+			in:   `echo "hello from"    the`,
+			want: []string{"echo", "hello from", "the"},
+		},
+		// {
+		// 	name: "adjacent double quote",
+		// 	in:   `"hello""world"`,
+		// 	want: []string{"helloworld"},
+		// },
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := argParser(tt.in)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("argParser(%q) = %v; want %v", tt.in, got, tt.want)
+			}
+		})
 	}
 }
