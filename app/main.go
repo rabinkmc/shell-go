@@ -77,9 +77,11 @@ func (shell *Shell) redirectOutput(args []string) {
 
 func (shell *Shell) runExecutable(filepath string, args []string) {
 	command := exec.Command(filepath, args...)
-	out, _ := command.CombinedOutput()
-
-	// check if you need redirection
+	out, err := command.CombinedOutput()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s", out)
+		return
+	}
 
 	fmt.Fprintf(os.Stdout, "%s", out)
 
