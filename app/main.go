@@ -59,18 +59,26 @@ func (shell *Shell) findExecutable(cmd string) string {
 
 }
 
-func (shell *Shell) redirectOutput(args []string) {
+func (shell *Shell) redirection(args []string) {
 	var out_file *os.File
 	n := len(args)
+	var err error
 	if len(args) >= 2 {
 		token := args[n-2]
 		if token == "1>" || token == ">" {
-			var err error
 			out_file, err = os.Create(args[n-1])
 			if err != nil {
 				return
 			}
 			os.Stdout = out_file
+			return
+		}
+		if token == "2>" {
+			out_file, err = os.Create(args[n-1])
+			if err != nil {
+				return
+			}
+			os.Stderr = out_file
 			return
 		}
 	}
@@ -207,10 +215,12 @@ func main() {
 		var args []string
 		args = argParser(args_str)
 		cmd := args[0]
-		origStdout := os.Stdout
-		shell.redirectOutput(args)
 
-		if os.Stdout != origStdout {
+		origStdout := os.Stdout
+		origStderr := os.Stderr
+		shell.redirection(args)
+
+		if os.Stdout != origStdout || os.Stderr != origStderr {
 			args = args[:len(args)-2]
 		}
 
@@ -233,5 +243,6 @@ func main() {
 			}
 		}
 		os.Stdout = origStdout
+		os.Stderr = origStderr
 	}
 }
