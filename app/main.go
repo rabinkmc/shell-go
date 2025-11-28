@@ -126,6 +126,12 @@ func argParser(arg_string string) []string {
 	for i < n {
 		ch := arg_string[i]
 		// it is just a literal character
+		// if we are outside the quotes
+		if ch == '\\' && (!inside_double_quote && !inside_single_quote) {
+			b = b + string(arg_string[i+1])
+			i = i + 2
+			continue
+		}
 		if ch != '"' && ch != '\'' && ch != ' ' {
 			b = b + string(ch)
 			i = i + 1

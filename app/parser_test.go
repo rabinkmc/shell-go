@@ -65,3 +65,47 @@ func TestDoubleQuote(t *testing.T) {
 		})
 	}
 }
+
+// TestBackSlachOutsideQuotes
+func TestBack(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{
+			name: "case1",
+			in:   `echo world\ \ \ \ \ \ script`,
+			want: []string{"echo", "world      script"},
+		},
+		{
+			name: "case2",
+			in:   `before\ after`,
+			want: []string{"before after"},
+		},
+		{
+			name: "case3",
+			in:   `test\nexample`,
+			want: []string{"testnexample"},
+		},
+		{
+			name: "case4",
+			in:   `hello\\world`,
+			want: []string{`hello\world`},
+		},
+		{
+			name: "case5",
+			in:   `\'hello\'`,
+			want: []string{"'hello'"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := argParser(tt.in)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("argParser(%q) = %v; want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+
+}
