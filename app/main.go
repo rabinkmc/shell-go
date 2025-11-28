@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"log"
 	"os"
@@ -77,14 +78,14 @@ func (shell *Shell) redirectOutput(args []string) {
 
 func (shell *Shell) runExecutable(filepath string, args []string) {
 	command := exec.Command(filepath, args...)
-	out, err := command.CombinedOutput()
+	var stdoutBuf, stderrBuf bytes.Buffer
+	command.Stderr = &stderrBuf
+	command.Stdout = &stdoutBuf
+	err := command.Run()
+	fmt.Fprintf(os.Stdout, "%s", stdoutBuf.String())
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s", out)
-		return
+		fmt.Fprintf(os.Stderr, "%s", stderrBuf.String())
 	}
-
-	fmt.Fprintf(os.Stdout, "%s", out)
-
 }
 
 func (shell *Shell) handleType(args []string) {
@@ -208,9 +209,11 @@ func main() {
 		cmd := args[0]
 		origStdout := os.Stdout
 		shell.redirectOutput(args)
+
 		if os.Stdout != origStdout {
 			args = args[:len(args)-2]
 		}
+
 		if cmd == "exit" {
 			os.Exit(0)
 		} else if cmd == "echo" {
