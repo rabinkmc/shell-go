@@ -98,6 +98,16 @@ func TestBack(t *testing.T) {
 			in:   `\'hello\'`,
 			want: []string{"'hello'"},
 		},
+		{
+			name: "case6",
+			in:   `echo "A \\ escapes itself"`,
+			want: []string{"echo", `A \ escapes itself`},
+		},
+		{
+			name: "case7",
+			in:   `echo "A \" inside double quotes`,
+			want: []string{"echo", `A " inside double quotes`},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

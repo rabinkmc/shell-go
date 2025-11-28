@@ -132,6 +132,14 @@ func argParser(arg_string string) []string {
 			i = i + 2
 			continue
 		}
+		if ch == '\\' && inside_double_quote {
+			if arg_string[i+1] == '"' || arg_string[i+1] == '\\' {
+				b = b + string(arg_string[i+1])
+				i = i + 2
+				continue
+			}
+		}
+
 		if ch != '"' && ch != '\'' && ch != ' ' {
 			b = b + string(ch)
 			i = i + 1
