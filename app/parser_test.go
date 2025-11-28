@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"reflect"
 	"testing"
 )
@@ -45,11 +44,16 @@ func TestDoubleQuote(t *testing.T) {
 			in:   `echo "hello from"    the`,
 			want: []string{"echo", "hello from", "the"},
 		},
-		// {
-		// 	name: "adjacent double quote",
-		// 	in:   `"hello""world"`,
-		// 	want: []string{"helloworld"},
-		// },
+		{
+			name: "adjacent double quote",
+			in:   `"hello""world"`,
+			want: []string{"helloworld"},
+		},
+		{
+			name: "single quote inside double quote",
+			in:   `"hello from Sam's" hurrah`,
+			want: []string{"hello from Sam's", "hurrah"},
+		},
 	}
 
 	for _, tt := range tests {
