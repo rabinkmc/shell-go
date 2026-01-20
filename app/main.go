@@ -4,11 +4,17 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"golang.org/x/term"
 	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+)
+
+const (
+	CTRLC = 0x03
+	CTRLD = 0x04
 )
 
 type Shell struct {
@@ -203,13 +209,60 @@ func argParser(arg_string string) []string {
 
 func readline() (string, error) {
 	reader := bufio.NewReader(os.Stdin)
-	return reader.ReadString('\n')
+	var buf []byte
+	redraw := func() {
+		fmt.Print("\r$ ")
+		fmt.Print(string(buf))
+	}
+	redraw()
+	for {
+		b, err := reader.ReadByte()
+		if err != nil {
+			return "", err
+		}
+		switch b {
+		case '\r', '\n':
+			fmt.Print("\r\n")
+			return string(buf), nil
+		case 0x04:
+			return "", nil
+		case '\t':
+			// find matches for the current buffer
+		case 127, 8:
+			buf = buf[:len(buf)-1]
+			redraw()
+		default:
+			buf = append(buf, b)
+			redraw()
+		}
+	}
 }
 
 func main() {
+	file, err := os.OpenFile(
+		"app.log",
+		os.O_APPEND|os.O_CREATE|os.O_WRONLY,
+		0644,
+	)
+	if err != nil {
+		panic(err)
+	}
+	defer file.Close()
+
+	log.SetOutput(file)
+	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	shell := NewShell()
 	for {
-		fmt.Fprint(os.Stdout, "$ ")
+
+		fd := int(os.Stdin.Fd())
+
+		// Save old state
+		oldState, err := term.MakeRaw(fd)
+		if err != nil {
+			panic(err)
+		}
+		defer term.Restore(fd, oldState)
+
 		line, err := readline()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Error reading input:", err)
@@ -218,6 +271,7 @@ func main() {
 		line = strings.TrimSpace(line)
 		var args []string
 		args = argParser(line)
+		log.Println("line: ", line, "args: ", args)
 		cmd := args[0]
 
 		origStdout := os.Stdout
