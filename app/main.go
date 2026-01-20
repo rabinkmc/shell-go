@@ -201,21 +201,23 @@ func argParser(arg_string string) []string {
 	return results
 }
 
+func readline() (string, error) {
+	reader := bufio.NewReader(os.Stdin)
+	return reader.ReadString('\n')
+}
+
 func main() {
 	shell := NewShell()
 	for {
 		fmt.Fprint(os.Stdout, "$ ")
-		args_str, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		line, err := readline()
 		if err != nil {
-
 			fmt.Fprintln(os.Stderr, "Error reading input:", err)
-
 			os.Exit(1)
-
 		}
-		args_str = strings.TrimSpace(args_str)
+		line = strings.TrimSpace(line)
 		var args []string
-		args = argParser(args_str)
+		args = argParser(line)
 		cmd := args[0]
 
 		origStdout := os.Stdout
