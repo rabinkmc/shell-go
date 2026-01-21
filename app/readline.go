@@ -40,10 +40,7 @@ func (rl *ReadLine) Redraw() {
 }
 
 func (rl *ReadLine) ClearScreen() {
-	// Clear entire screen and move cursor to top-left
 	fmt.Print("\x1b[2J\x1b[H")
-
-	// Redraw prompt + buffer
 	rl.Redraw()
 }
 
@@ -53,24 +50,19 @@ func (rl *ReadLine) Clear() {
 }
 
 func (rl *ReadLine) Left() {
-	// clamp at beginning
 	if rl.Cursor <= 0 {
 		return
 	}
 	rl.Cursor--
 	rl.Redraw()
-	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) Right() {
-	// max_size is the buffer size
-	// clamp at the end
 	if rl.Cursor >= len(rl.Buffer) {
 		return
 	}
 	rl.Cursor++
 	rl.Redraw()
-	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) Pop() {
@@ -81,17 +73,15 @@ func (rl *ReadLine) Pop() {
 	rl.Buffer = append(rl.Buffer[:i], rl.Buffer[i+1:]...)
 	rl.Cursor--
 	rl.Redraw()
-	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) Insert(b byte) {
 	i := rl.Cursor
-	rl.Buffer = append(rl.Buffer, 0)     // grow slice by 1
-	copy(rl.Buffer[i+1:], rl.Buffer[i:]) // shift right
+	rl.Buffer = append(rl.Buffer, 0)
+	copy(rl.Buffer[i+1:], rl.Buffer[i:])
 	rl.Buffer[i] = b
 	rl.Cursor++
 	rl.Redraw()
-	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) currentWord() (start, end int) {
@@ -137,7 +127,6 @@ func (rl *ReadLine) append_cword(end int, s string) {
 	rl.Buffer = append(rl.Buffer[:end], s...)
 	rl.Buffer = append(rl.Buffer, after...)
 	rl.Cursor = end + len(s)
-	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) readline() (string, error) {
@@ -178,11 +167,9 @@ func (rl *ReadLine) readline() (string, error) {
 				case 'A':
 				case 'B':
 				case 'C':
-					// right arrow
 					rl.Right()
 				case 'D':
 					rl.Left()
-					// left arrow
 				}
 			}
 
