@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"fmt"
 	"golang.org/x/term"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -18,51 +18,28 @@ const (
 )
 
 type Shell struct {
-	builtins []string
+	builtins   []string
+	exec_index *ExecIndex
+	completer  *Trie
 }
 
 func NewShell() *Shell {
-	return &Shell{builtins: []string{"exit", "echo", "type", "pwd", "cd"}}
+	completer := NewTrie()
+	builtins := []string{"exit", "echo", "type", "pwd", "cd"}
+	for _, builtin := range builtins {
+		completer.Insert(builtin)
+	}
+	exec_index := BuildExecIndex(completer)
+	log.Println("all the words:", completer.Descendants())
+	return &Shell{
+		builtins:   builtins,
+		exec_index: exec_index,
+		completer:  completer,
+	}
 }
 
-func (shell *Shell) findExecutable(cmd string) string {
-	paths := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))
-	for _, dir := range paths {
-		// get all the files in a directory
-		files, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-			// log.Fatal(err)
-		}
-		for _, file := range files {
-			// skip if directory
-			// skip entry if names don't match
-			if file.IsDir() {
-				continue
-			}
-			filename := file.Name()
-			if filename != cmd {
-				continue
-			}
-			// get the file info
-			info, err := file.Info()
-			if err != nil {
-				fmt.Printf("err getting info for %s: %s", filename, err)
-			}
-			// get the permission of file, i.e. info.Mode().Perm()
-			// check if read write execute
-			mode := info.Mode().Perm()
-			// rwx - x is 0th bit
-			// checking for owner-group-other
-			// 100 || 010 || 001 -> 111
-			if mode&0111 != 0 {
-				fullPath := filepath.Join(dir, filename)
-				return fullPath
-			}
-		}
-	}
-	return ""
-
+func (shell *Shell) findExecutable(cmd string) *Executable {
+	return shell.exec_index.Find(cmd)
 }
 
 func (shell *Shell) redirection(args []string) {
@@ -118,12 +95,13 @@ func (shell *Shell) handleType(args []string) {
 		return
 	}
 	cmd := args[0]
-	filePath := shell.findExecutable(cmd)
-	if filePath != "" {
-		fmt.Printf("%s is %s\n", cmd, filePath)
+	executable := shell.findExecutable(cmd)
+	if executable != nil {
+		fmt.Printf("%s is %s\n", cmd, executable.Path)
 		return
+	} else {
+		fmt.Printf("%s: not found\n", cmd)
 	}
-	fmt.Printf("%s: not found\n", cmd)
 }
 
 func (shell *Shell) handlePwd() {
@@ -207,37 +185,6 @@ func argParser(arg_string string) []string {
 	return results
 }
 
-func readline() (string, error) {
-	reader := bufio.NewReader(os.Stdin)
-	var buf []byte
-	redraw := func() {
-		fmt.Print("\r$ ")
-		fmt.Print(string(buf))
-	}
-	redraw()
-	for {
-		b, err := reader.ReadByte()
-		if err != nil {
-			return "", err
-		}
-		switch b {
-		case '\r', '\n':
-			fmt.Print("\r\n")
-			return string(buf), nil
-		case 0x04:
-			return "", nil
-		case '\t':
-			// find matches for the current buffer
-		case 127, 8:
-			buf = buf[:len(buf)-1]
-			redraw()
-		default:
-			buf = append(buf, b)
-			redraw()
-		}
-	}
-}
-
 func main() {
 	file, err := os.OpenFile(
 		"app.log",
@@ -251,22 +198,26 @@ func main() {
 
 	log.SetOutput(file)
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
+
+	fd := int(os.Stdin.Fd())
+	oldState, err := term.MakeRaw(fd)
+	if err != nil {
+		panic(err)
+	}
+	defer term.Restore(fd, oldState)
+
 	shell := NewShell()
+	if err != nil {
+		log.Fatalf("Failed to create a new shell: %v", err)
+	}
 	for {
-
-		fd := int(os.Stdin.Fd())
-
-		// Save old state
-		oldState, err := term.MakeRaw(fd)
-		if err != nil {
-			panic(err)
+		line, err := NewReadLine().readline()
+		if err == io.EOF {
+			log.Println("eof encountered exiting")
+			break
 		}
-		defer term.Restore(fd, oldState)
-
-		line, err := readline()
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "Error reading input:", err)
-			os.Exit(1)
+			log.Fatalf("error encountered: %v\n", err)
 		}
 		line = strings.TrimSpace(line)
 		var args []string
@@ -283,7 +234,7 @@ func main() {
 		}
 
 		if cmd == "exit" {
-			os.Exit(0)
+			break
 		} else if cmd == "echo" {
 			fmt.Println(strings.Join(args[1:], " "))
 		} else if cmd == "type" {
@@ -293,8 +244,8 @@ func main() {
 		} else if cmd == "cd" {
 			shell.handleCd(args[1])
 		} else {
-			filepath := shell.findExecutable(cmd)
-			if filepath == "" {
+			executable := shell.findExecutable(cmd)
+			if executable == nil {
 				fmt.Println(cmd + ": command not found")
 			} else {
 				shell.runExecutable(cmd, args[1:])
