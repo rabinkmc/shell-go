@@ -97,14 +97,15 @@ func (rl *ReadLine) currentWord() (start, end int) {
 }
 
 func (rl *ReadLine) show_completions(options []string) {
-	fmt.Print("\x1b7") // save cursor position
+	// fmt.Print("\x1b7") // save cursor position
 	fmt.Print("\r\n")
 	chars := strings.Join(options, "  ")
 	fmt.Print(chars)
 	fmt.Print("\r\n")
 	width := getTerminalWidth()
 	rl.CompletionLines = (len(chars) + width - 1) / width
-	fmt.Print("\x1b8") // restore cursor position
+	// fmt.Print("\x1b8") // restore cursor position
+	rl.Redraw()
 }
 
 func (rl *ReadLine) clearCompletions() {
