@@ -1,5 +1,7 @@
 package main
 
+import "sort"
+
 type Trie struct {
 	Children map[byte]*Trie
 	is_word  bool
@@ -65,5 +67,6 @@ func (root *Trie) Descendants() []string {
 		}
 	}
 	dfs(root)
+	sort.Strings(res)
 	return res
 }
