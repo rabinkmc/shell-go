@@ -9,17 +9,22 @@ import (
 )
 
 type ReadLine struct {
-	Buffer []byte
-	Cursor uint16
+	Buffer    []byte
+	Cursor    int
+	Completer *Trie
 }
 
-func NewReadLine() *ReadLine {
-	return &ReadLine{}
+func NewReadLine(completer *Trie) *ReadLine {
+	return &ReadLine{Completer: completer}
 }
 
 func (rl *ReadLine) Redraw() {
 	fmt.Print("\r\x1b[K$ ")
 	fmt.Print(string(rl.Buffer))
+	back := len(rl.Buffer) - rl.Cursor
+	if back > 0 {
+		fmt.Printf("\x1b[%dD", back)
+	}
 }
 
 func (rl *ReadLine) Clear() {
@@ -33,32 +38,64 @@ func (rl *ReadLine) Left() {
 		return
 	}
 	rl.Cursor--
-	log.Println("cursor at: %d", rl.Cursor)
+	rl.Redraw()
+	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) Right() {
 	// max_size is the buffer size
 	// clamp at the end
-	if rl.Cursor >= uint16(len(rl.Buffer)) {
+	if rl.Cursor >= len(rl.Buffer) {
 		return
 	}
 	rl.Cursor++
-	log.Println("cursor at: %d", rl.Cursor)
+	rl.Redraw()
+	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) Pop() {
-	if len(rl.Buffer) == 0 {
+	if rl.Cursor == 0 {
 		return
 	}
-	rl.Buffer = rl.Buffer[:len(rl.Buffer)-1]
+	i := rl.Cursor - 1
+	rl.Buffer = append(rl.Buffer[:i], rl.Buffer[i+1:]...)
 	rl.Cursor--
+	rl.Redraw()
+	log.Println("cursor at:", rl.Cursor)
 }
 
 func (rl *ReadLine) Insert(b byte) {
-	after := string(rl.Buffer[rl.Cursor:])
-	rl.Buffer = append(rl.Buffer[:rl.Cursor], b)
-	rl.Buffer = append(rl.Buffer, []byte(after)...)
+	i := rl.Cursor
+
+	rl.Buffer = append(rl.Buffer, 0)     // grow slice by 1
+	copy(rl.Buffer[i+1:], rl.Buffer[i:]) // shift right
+	rl.Buffer[i] = b
+
 	rl.Cursor++
+	rl.Redraw()
+	log.Println("cursor at:", rl.Cursor)
+}
+
+func (rl *ReadLine) currentWord() (start, end int) {
+	end = rl.Cursor
+	start = end
+
+	isWordChar := func(b byte) bool {
+		return !(b == ' ' || b == '\t')
+	}
+
+	for start > 0 && isWordChar(rl.Buffer[start-1]) {
+		start--
+	}
+	return start, end
+}
+
+func (rl *ReadLine) append_cword(start int, end int, s string) {
+	log.Println("start:", start, "end:", end, rl.Buffer)
+	after := string(rl.Buffer[end:])
+	rl.Buffer = append(rl.Buffer[:end], s...)
+	rl.Buffer = append(rl.Buffer, after...)
+	rl.Cursor = end + len(s)
 	log.Println("cursor at:", rl.Cursor)
 }
 
@@ -87,9 +124,9 @@ func (rl *ReadLine) readline() (string, error) {
 				case 'B':
 				case 'C':
 					// right arrow
-					rl.Left()
-				case 'D':
 					rl.Right()
+				case 'D':
+					rl.Left()
 					// left arrow
 				}
 			}
@@ -105,15 +142,35 @@ func (rl *ReadLine) readline() (string, error) {
 			rl.Redraw()
 		case '\t':
 			// find matches for the current buffer
-			log.Println("here in tab")
+			start, end := rl.currentWord()
+			prefix := string(rl.Buffer[start:end])
+			prefix_root := rl.Completer.PrefixRoot(
+				string(rl.Buffer),
+			)
+			desc := []string{}
+			if prefix_root != nil {
+				desc = prefix_root.Descendants()
+			}
+			options := []string{}
+			for _, suffix := range desc {
+				options = append(options, prefix+suffix)
+			}
+			log.Println(options)
+			switch len(options) {
+			case 0:
+				fmt.Print("\a")
+			case 1:
+				rl.Buffer = []byte(desc[0])
+				rl.append_cword(start, end, prefix)
+				rl.Redraw()
+			}
+
 		case 127, 8:
 			// backspace
 			rl.Pop()
-			rl.Redraw()
 		default:
 			// this is where we insert the character
 			rl.Insert(b)
-			rl.Redraw()
 		}
 	}
 }

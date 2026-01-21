@@ -30,7 +30,6 @@ func NewShell() *Shell {
 		completer.Insert(builtin)
 	}
 	exec_index := BuildExecIndex(completer)
-	log.Println("all the words:", completer.Descendants())
 	return &Shell{
 		builtins:   builtins,
 		exec_index: exec_index,
@@ -211,7 +210,7 @@ func main() {
 		log.Fatalf("Failed to create a new shell: %v", err)
 	}
 	for {
-		line, err := NewReadLine().readline()
+		line, err := NewReadLine(shell.completer).readline()
 		if err == io.EOF {
 			log.Println("eof encountered exiting")
 			break
