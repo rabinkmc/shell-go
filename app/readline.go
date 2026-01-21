@@ -202,7 +202,7 @@ func (rl *ReadLine) readline() (string, error) {
 			case 0:
 				fmt.Print("\a")
 			case 1:
-				rl.append_cword(end, desc[0])
+				rl.append_cword(end, desc[0]+" ")
 				rl.Redraw()
 			default:
 				if rl.TabPending {
