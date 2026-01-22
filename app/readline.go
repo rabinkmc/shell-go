@@ -18,6 +18,22 @@ type ReadLine struct {
 	CompletionLines int
 }
 
+func get_common_prefix(a, b string) string {
+	n1 := len(a)
+	n2 := len(b)
+	n := min(n1, n2)
+	var buf strings.Builder
+	for i := 0; i < n; i++ {
+		if a[i] == b[i] {
+			buf.WriteByte(a[i])
+		} else {
+			return buf.String()
+		}
+	}
+	return buf.String()
+
+}
+
 func NewReadLine(completer *Trie) *ReadLine {
 	return &ReadLine{Completer: completer}
 }
@@ -123,11 +139,52 @@ func (rl *ReadLine) clearCompletions() {
 	rl.CompletionLines = 0
 }
 
-func (rl *ReadLine) append_cword(end int, s string) {
+func (rl *ReadLine) replace_cword(start int, end int, s string) {
 	after := string(rl.Buffer[end:])
-	rl.Buffer = append(rl.Buffer[:end], s...)
+	rl.Buffer = append(rl.Buffer[:start], s...)
 	rl.Buffer = append(rl.Buffer, after...)
-	rl.Cursor = end + len(s)
+	rl.Cursor = start + len(s)
+}
+
+func (rl *ReadLine) handleTab() {
+	start, end := rl.currentWord()
+	prefix := string(rl.Buffer[start:end])
+
+	prefix_root := rl.Completer.PrefixRoot(string(prefix))
+	desc := []string{}
+	if prefix_root != nil {
+		desc = prefix_root.Descendants()
+	}
+	options := []string{}
+	lcp := ""
+	for _, suffix := range desc {
+		option := prefix + suffix
+		options = append(options, option)
+		if lcp == "" {
+			lcp = option
+		} else {
+			lcp = get_common_prefix(lcp, option)
+		}
+	}
+	log.Println("cword", prefix, "options", options)
+	switch len(options) {
+	case 0:
+		fmt.Print("\a")
+	case 1:
+		rl.replace_cword(start, end, options[0]+" ")
+		rl.Redraw()
+	default:
+		if rl.TabPending {
+			rl.show_completions(options)
+			rl.TabPending = false
+		} else {
+			rl.TabPending = true
+			fmt.Print("\a")
+			rl.replace_cword(start, end, lcp)
+			rl.Redraw()
+		}
+	}
+
 }
 
 func (rl *ReadLine) readline() (string, error) {
@@ -184,42 +241,10 @@ func (rl *ReadLine) readline() (string, error) {
 			rl.Clear()
 			rl.Redraw()
 		case '\t':
-			// find matches for the current buffer
-			start, end := rl.currentWord()
-			prefix := string(rl.Buffer[start:end])
-
-			prefix_root := rl.Completer.PrefixRoot(string(prefix))
-			desc := []string{}
-			if prefix_root != nil {
-				desc = prefix_root.Descendants()
-			}
-			options := []string{}
-			for _, suffix := range desc {
-				options = append(options, prefix+suffix)
-			}
-			log.Println("cword", prefix, "options", options)
-			switch len(options) {
-			case 0:
-				fmt.Print("\a")
-			case 1:
-				rl.append_cword(end, desc[0]+" ")
-				rl.Redraw()
-			default:
-				if rl.TabPending {
-					rl.show_completions(options)
-					rl.TabPending = false
-				} else {
-					rl.TabPending = true
-					fmt.Print("\a")
-					rl.Redraw()
-				}
-			}
-
+			rl.handleTab()
 		case 127, 8:
-			// backspace
 			rl.Pop()
 		default:
-			// this is where we insert the character
 			rl.Insert(b)
 		}
 	}
