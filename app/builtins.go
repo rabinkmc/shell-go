@@ -61,7 +61,7 @@ func (shell *Shell) handleType(
 	}
 	executable := shell.findExecutable(name)
 	if executable == nil {
-		return fmt.Errorf("%s: not found\n", name)
+		return fmt.Errorf("%s: not found", name)
 	}
 	fmt.Fprintf(cmd.stdout, "%s is %s\n", name, executable.Path)
 	return nil
