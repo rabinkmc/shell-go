@@ -15,6 +15,7 @@ type ReadLine struct {
 	shell           *Shell
 	tabPending      bool
 	completionLines int
+	hist_index      int
 }
 
 func commonPrefix(a, b string) string {
@@ -34,7 +35,8 @@ func commonPrefix(a, b string) string {
 }
 
 func NewReadLine(shell *Shell) *ReadLine {
-	return &ReadLine{shell: shell}
+	n := len(shell.history)
+	return &ReadLine{shell: shell, hist_index: n}
 }
 
 func getTerminalWidth() int {
@@ -77,6 +79,24 @@ func (rl *ReadLine) right() {
 		return
 	}
 	rl.cursor++
+	rl.redraw()
+}
+
+func (rl *ReadLine) up() {
+	if rl.hist_index > 0 {
+		rl.hist_index--
+	}
+	rl.buffer = []byte(rl.shell.history[rl.hist_index])
+	rl.cursor = len(rl.buffer)
+	rl.redraw()
+}
+
+func (rl *ReadLine) down() {
+	if rl.hist_index < len(rl.shell.history)-1 {
+		rl.hist_index++
+	}
+	rl.buffer = []byte(rl.shell.history[rl.hist_index])
+	rl.cursor = len(rl.buffer)
 	rl.redraw()
 }
 
@@ -222,7 +242,9 @@ func (rl *ReadLine) readline() (string, error) {
 				}
 				switch b2 {
 				case 'A':
+					rl.up()
 				case 'B':
+					rl.down()
 				case 'C':
 					rl.right()
 				case 'D':
