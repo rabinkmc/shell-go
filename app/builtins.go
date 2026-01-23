@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -121,7 +122,16 @@ func (shell *Shell) handleHistory(
 	if err := drainStdin(cmd); err != nil {
 		return err
 	}
-	for i := 0; i < len(shell.history); i++ {
+	n := len(shell.history)
+	items := n
+	if len(cmd.args) >= 2 {
+		v, err := strconv.ParseInt(cmd.args[1], 10, 32)
+		if err != nil {
+			return err
+		}
+		items = int(v)
+	}
+	for i := n - items; i < n; i++ {
 		fmt.Fprintf(cmd.stdout, "  %d %s\n", i+1, shell.history[i])
 	}
 	return nil
