@@ -23,7 +23,7 @@ func main() {
 
 	shell := NewShell()
 	for {
-		line, err := NewReadLine(shell.completer).readline()
+		line, err := NewReadLine(shell).readline()
 		if err == ExitErrorShell {
 			log.Println("eof encountered exiting")
 			break

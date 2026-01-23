@@ -12,7 +12,7 @@ import (
 type ReadLine struct {
 	buffer          []byte
 	cursor          int
-	completer       *Trie
+	shell           *Shell
 	tabPending      bool
 	completionLines int
 }
@@ -33,8 +33,8 @@ func commonPrefix(a, b string) string {
 
 }
 
-func NewReadLine(completer *Trie) *ReadLine {
-	return &ReadLine{completer: completer}
+func NewReadLine(shell *Shell) *ReadLine {
+	return &ReadLine{shell: shell}
 }
 
 func getTerminalWidth() int {
@@ -149,7 +149,7 @@ func (rl *ReadLine) handleTab() {
 	start, end := rl.currentWord()
 	prefix := string(rl.buffer[start:end])
 
-	prefix_root := rl.completer.PrefixRoot(string(prefix))
+	prefix_root := rl.shell.completer.PrefixRoot(string(prefix))
 	desc := []string{}
 	if prefix_root != nil {
 		desc = prefix_root.Descendants()
@@ -232,6 +232,8 @@ func (rl *ReadLine) readline() (string, error) {
 
 		case '\r', '\n':
 			fmt.Print("\r\n")
+			cmd := string(rl.buffer)
+			rl.shell.history = append(rl.shell.history, cmd)
 			return string(rl.buffer), nil
 		case 0x04:
 			fmt.Print("\r\n")

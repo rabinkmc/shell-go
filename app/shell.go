@@ -16,6 +16,7 @@ type Shell struct {
 	builtins  map[string]BuiltinFunc
 	execIndex *ExecIndex
 	completer *Trie
+	history   []string
 }
 
 type Command struct {
@@ -35,6 +36,7 @@ func NewShell() *Shell {
 	shell.builtins["cd"] = shell.handleCd
 	shell.builtins["exit"] = shell.handleExit
 	shell.builtins["history"] = shell.handleHistory
+	shell.history = []string{}
 	for builtin := range shell.builtins {
 		shell.completer.Insert(builtin)
 	}

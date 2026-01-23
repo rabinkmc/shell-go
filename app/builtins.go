@@ -121,5 +121,8 @@ func (shell *Shell) handleHistory(
 	if err := drainStdin(cmd); err != nil {
 		return err
 	}
+	for i := 0; i < len(shell.history); i++ {
+		fmt.Fprintf(cmd.stdout, "  %d %s\n", i+1, shell.history[i])
+	}
 	return nil
 }
