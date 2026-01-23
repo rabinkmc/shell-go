@@ -47,29 +47,17 @@ func executePipeline(execUnits []*ExecUnit) error {
 	errChan := make(chan error, len(execUnits))
 
 	for _, eu := range execUnits {
-		switch eu.runner.(type) {
-		case *BuiltinRunner:
-			err := eu.runner.Run(context.Background(), eu.cmd)
+		wg.Add(1)
+		go func(r Runner, c *Command) {
+			defer wg.Done()
+			err := r.Run(context.Background(), c)
 			if err != nil {
-				return err
+				errChan <- err
 			}
-			if w, ok := eu.cmd.stdout.(*io.PipeWriter); ok {
+			if w, ok := c.stdout.(*io.PipeWriter); ok {
 				w.Close()
 			}
-
-		case *ExecRunner:
-			wg.Add(1)
-			go func(r Runner, c *Command) {
-				defer wg.Done()
-				err := r.Run(context.Background(), c)
-				if err != nil {
-					errChan <- err
-				}
-				if w, ok := c.stdout.(*io.PipeWriter); ok {
-					w.Close()
-				}
-			}(eu.runner, eu.cmd)
-		}
+		}(eu.runner, eu.cmd)
 	}
 
 	wg.Wait()

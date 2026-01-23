@@ -31,10 +31,10 @@ func (shell *Shell) handleEcho(
 	ctx context.Context,
 	cmd *Command,
 ) error {
-	if hasPipedStdin(cmd) && len(cmd.args) == 1 {
-		_, err := io.Copy(cmd.stdout, cmd.stdin)
-		return err
-	}
+	// if hasPipedStdin(cmd) && len(cmd.args) == 1 {
+	// 	_, err := io.Copy(cmd.stdout, cmd.stdin)
+	// 	return err
+	// }
 	if err := drainStdin(cmd); err != nil {
 		return err
 	}
@@ -86,6 +86,9 @@ func (shell *Shell) handleCd(
 	ctx context.Context,
 	cmd *Command,
 ) error {
+	if err := drainStdin(cmd); err != nil {
+		return err
+	}
 	homepath := os.Getenv("HOME")
 	if len(cmd.args) < 2 {
 		return errors.New("path argument required.")
@@ -109,5 +112,8 @@ func (shell *Shell) handleExit(
 	ctx context.Context,
 	cmd *Command,
 ) error {
+	if err := drainStdin(cmd); err != nil {
+		return err
+	}
 	return ExitErrorShell
 }
