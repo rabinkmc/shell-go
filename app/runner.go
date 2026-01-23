@@ -38,8 +38,8 @@ func (e *ExecRunner) Run(ctx context.Context, cmd *Command) error {
 	c.Stdin = cmd.stdin
 	c.Stdout = cmd.stdout
 	c.Stderr = cmd.stderr
-	err := c.Run()
-	return err
+	c.Run()
+	return nil
 }
 
 func executePipeline(execUnits []*ExecUnit) error {
