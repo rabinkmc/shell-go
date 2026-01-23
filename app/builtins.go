@@ -31,10 +31,6 @@ func (shell *Shell) handleEcho(
 	ctx context.Context,
 	cmd *Command,
 ) error {
-	// if hasPipedStdin(cmd) && len(cmd.args) == 1 {
-	// 	_, err := io.Copy(cmd.stdout, cmd.stdin)
-	// 	return err
-	// }
 	if err := drainStdin(cmd); err != nil {
 		return err
 	}
@@ -116,4 +112,14 @@ func (shell *Shell) handleExit(
 		return err
 	}
 	return ExitErrorShell
+}
+
+func (shell *Shell) handleHistory(
+	ctx context.Context,
+	cmd *Command,
+) error {
+	if err := drainStdin(cmd); err != nil {
+		return err
+	}
+	return nil
 }

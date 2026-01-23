@@ -34,6 +34,7 @@ func NewShell() *Shell {
 	shell.builtins["type"] = shell.handleType
 	shell.builtins["cd"] = shell.handleCd
 	shell.builtins["exit"] = shell.handleExit
+	shell.builtins["history"] = shell.handleHistory
 	for builtin := range shell.builtins {
 		shell.completer.Insert(builtin)
 	}

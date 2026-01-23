@@ -44,9 +44,6 @@ func main() {
 			continue
 		}
 		wirePipes(cmds)
-		// for _, cmd := range cmds {
-		// 	log.Printf("%#v\n", cmd.args)
-		// }
 		err = executePipeline(execUnits)
 		if err == ExitErrorShell {
 			break
