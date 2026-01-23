@@ -21,7 +21,10 @@ func main() {
 	log.SetOutput(file)
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 
-	shell := NewShell()
+	shell, err := NewShell()
+	if err != nil {
+		log.Fatalf("error creating shell: %v", err)
+	}
 	for {
 		line, err := NewReadLine(shell).readline()
 		if err == ExitErrorShell {

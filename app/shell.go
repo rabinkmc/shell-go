@@ -27,7 +27,7 @@ type Command struct {
 	stderr io.Writer
 }
 
-func NewShell() *Shell {
+func NewShell() (*Shell, error) {
 	shell := &Shell{}
 	shell.completer = NewTrie()
 	shell.builtins = make(map[string]BuiltinFunc)
@@ -43,7 +43,15 @@ func NewShell() *Shell {
 	}
 	shell.execIndex = buildExecIndex(shell.completer)
 	shell.historyAppendIndex = make(map[string]int)
-	return shell
+	hist_file := os.Getenv("HISTFILE")
+	if hist_file != "" {
+		history, err := readHistory(hist_file)
+		if err != nil {
+			return nil, err
+		}
+		shell.history = append(shell.history, history...)
+	}
+	return shell, nil
 }
 
 func (shell *Shell) findExecutable(cmd string) *Executable {
