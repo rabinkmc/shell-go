@@ -84,7 +84,7 @@ func (shell *Shell) handleCd(
 	cmd *Command,
 ) error {
 	homepath := os.Getenv("HOME")
-	path := cmd.args[0]
+	path := cmd.args[1]
 	if path[0] == '~' {
 		if len(path) == 1 {
 			path = homepath
