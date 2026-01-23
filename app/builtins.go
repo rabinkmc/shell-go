@@ -49,6 +49,9 @@ func (shell *Shell) handleType(
 	if err := drainStdin(cmd); err != nil {
 		return err
 	}
+	if len(cmd.args) < 2 {
+		return errors.New("executable name required.")
+	}
 	name := cmd.args[1]
 	_, is_builtin := shell.builtins[name]
 
@@ -58,9 +61,9 @@ func (shell *Shell) handleType(
 	}
 	executable := shell.findExecutable(name)
 	if executable == nil {
-		return fmt.Errorf("%s: not found\n", cmd)
+		return fmt.Errorf("%s: not found\n", name)
 	}
-	fmt.Fprintf(cmd.stdout, "%s is %s\n", cmd, executable.Path)
+	fmt.Fprintf(cmd.stdout, "%s is %s\n", name, executable.Path)
 	return nil
 }
 
@@ -84,6 +87,9 @@ func (shell *Shell) handleCd(
 	cmd *Command,
 ) error {
 	homepath := os.Getenv("HOME")
+	if len(cmd.args) < 2 {
+		return errors.New("path argument required.")
+	}
 	path := cmd.args[1]
 	if path[0] == '~' {
 		if len(path) == 1 {

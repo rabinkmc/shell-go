@@ -48,8 +48,11 @@ func main() {
 		// 	log.Printf("%#v\n", cmd.args)
 		// }
 		err = executePipeline(execUnits)
+		if err == ExitErrorShell {
+			break
+		}
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "%v", err)
+			fmt.Fprintf(os.Stderr, "%v\n", err)
 		}
 	}
 }

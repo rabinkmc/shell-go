@@ -26,23 +26,19 @@ type Command struct {
 }
 
 func NewShell() *Shell {
-	completer := NewTrie()
-	builtins := make(map[string]BuiltinFunc)
-	shell := &Shell{builtins: make(map[string]BuiltinFunc)}
-	builtins["echo"] = shell.handleEcho
-	builtins["pwd"] = shell.handlePwd
-	builtins["type"] = shell.handleType
-	builtins["cd"] = shell.handleCd
-	builtins["exit"] = shell.handleExit
-	for builtin := range builtins {
-		completer.Insert(builtin)
+	shell := &Shell{}
+	shell.completer = NewTrie()
+	shell.builtins = make(map[string]BuiltinFunc)
+	shell.builtins["echo"] = shell.handleEcho
+	shell.builtins["pwd"] = shell.handlePwd
+	shell.builtins["type"] = shell.handleType
+	shell.builtins["cd"] = shell.handleCd
+	shell.builtins["exit"] = shell.handleExit
+	for builtin := range shell.builtins {
+		shell.completer.Insert(builtin)
 	}
-	execIndex := buildExecIndex(completer)
-	return &Shell{
-		builtins:  builtins,
-		execIndex: execIndex,
-		completer: completer,
-	}
+	shell.execIndex = buildExecIndex(shell.completer)
+	return shell
 }
 
 func (shell *Shell) findExecutable(cmd string) *Executable {
