@@ -115,7 +115,7 @@ func (shell *Shell) handleExit(
 	}
 	return ExitErrorShell
 }
-func appendHistory(filepath string) ([]string, error) {
+func readHistory(filepath string) ([]string, error) {
 	path, err := os.Open(filepath)
 	if err != nil {
 		return nil, err
@@ -144,6 +144,22 @@ func appendHistory(filepath string) ([]string, error) {
 	return history, nil
 }
 
+func writeHistory(history []string, filepath string) error {
+	file, err := os.OpenFile(filepath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	writer := bufio.NewWriter(file)
+	defer writer.Flush()
+	for _, line := range history {
+		if _, err = writer.WriteString(line + "\n"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (shell *Shell) handleHistory(
 	ctx context.Context,
 	cmd *Command,
@@ -154,11 +170,19 @@ func (shell *Shell) handleHistory(
 	hist_file := ""
 	if len(cmd.args) == 3 && cmd.args[1] == "-r" {
 		hist_file = cmd.args[2]
-		hist, err := appendHistory(hist_file)
+		hist, err := readHistory(hist_file)
 		if err != nil {
 			return err
 		}
 		shell.history = append(shell.history, hist...)
+		return nil
+	}
+	if len(cmd.args) == 3 && cmd.args[1] == "-w" {
+		write_file := cmd.args[2]
+		err := writeHistory(shell.history, write_file)
+		if err != nil {
+			return err
+		}
 		return nil
 	}
 	limit := 0
