@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -114,6 +115,34 @@ func (shell *Shell) handleExit(
 	}
 	return ExitErrorShell
 }
+func appendHistory(filepath string) ([]string, error) {
+	path, err := os.Open(filepath)
+	if err != nil {
+		return nil, err
+	}
+	defer path.Close()
+
+	reader := bufio.NewReader(path)
+
+	history := []string{}
+	for {
+		line, err := reader.ReadString('\n')
+		if err == io.EOF {
+			if len(line) > 0 {
+				history = append(history, strings.TrimSpace(line))
+			}
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(line) > 0 {
+			history = append(history, strings.TrimSpace(line))
+		}
+
+	}
+	return history, nil
+}
 
 func (shell *Shell) handleHistory(
 	ctx context.Context,
@@ -122,16 +151,31 @@ func (shell *Shell) handleHistory(
 	if err := drainStdin(cmd); err != nil {
 		return err
 	}
-	n := len(shell.history)
-	items := n
-	if len(cmd.args) >= 2 {
+	hist_file := ""
+	if len(cmd.args) == 3 && cmd.args[1] == "-r" {
+		hist_file = cmd.args[2]
+	}
+	limit := 0
+	if len(cmd.args) == 2 {
 		v, err := strconv.ParseInt(cmd.args[1], 10, 32)
 		if err != nil {
 			return err
 		}
-		items = int(v)
+		limit = int(v)
 	}
-	for i := n - items; i < n; i++ {
+	if hist_file != "" {
+		hist, err := appendHistory(hist_file)
+		if err != nil {
+			return err
+		}
+		shell.history = append(shell.history, hist...)
+		limit = len(shell.history)
+	}
+	start := 0
+	if limit > 0 {
+		start = max(0, len(shell.history)-limit)
+	}
+	for i := start; i < len(shell.history); i++ {
 		fmt.Fprintf(cmd.stdout, "  %d %s\n", i+1, shell.history[i])
 	}
 	return nil
