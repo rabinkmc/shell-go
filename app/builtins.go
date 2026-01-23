@@ -113,6 +113,19 @@ func (shell *Shell) handleExit(
 	if err := drainStdin(cmd); err != nil {
 		return err
 	}
+	write_file := os.Getenv("HISTFILE")
+	if write_file == "" {
+		return ExitErrorShell
+	}
+	file, err := filepath.Abs(write_file)
+	if err != nil {
+		return err
+	}
+	err = writeHistory(shell.history, file)
+	if err != nil {
+		return err
+	}
+	shell.historyAppendIndex[file] = len(shell.history)
 	return ExitErrorShell
 }
 func readHistory(filepath string) ([]string, error) {
