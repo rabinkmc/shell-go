@@ -154,6 +154,12 @@ func (shell *Shell) handleHistory(
 	hist_file := ""
 	if len(cmd.args) == 3 && cmd.args[1] == "-r" {
 		hist_file = cmd.args[2]
+		hist, err := appendHistory(hist_file)
+		if err != nil {
+			return err
+		}
+		shell.history = append(shell.history, hist...)
+		return nil
 	}
 	limit := 0
 	if len(cmd.args) == 2 {
@@ -164,12 +170,6 @@ func (shell *Shell) handleHistory(
 		limit = int(v)
 	}
 	if hist_file != "" {
-		hist, err := appendHistory(hist_file)
-		if err != nil {
-			return err
-		}
-		shell.history = append(shell.history, hist...)
-		limit = len(shell.history)
 	}
 	start := 0
 	if limit > 0 {
