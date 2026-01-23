@@ -83,6 +83,9 @@ func (rl *ReadLine) right() {
 }
 
 func (rl *ReadLine) up() {
+	if len(rl.shell.history) == 0 {
+		return
+	}
 	if rl.hist_index > 0 {
 		rl.hist_index--
 	}
@@ -92,6 +95,9 @@ func (rl *ReadLine) up() {
 }
 
 func (rl *ReadLine) down() {
+	if len(rl.shell.history) == 0 {
+		return
+	}
 	if rl.hist_index < len(rl.shell.history)-1 {
 		rl.hist_index++
 	}

@@ -13,10 +13,11 @@ type IO struct {
 }
 
 type Shell struct {
-	builtins  map[string]BuiltinFunc
-	execIndex *ExecIndex
-	completer *Trie
-	history   []string
+	builtins           map[string]BuiltinFunc
+	execIndex          *ExecIndex
+	completer          *Trie
+	history            []string
+	historyAppendIndex map[string]int
 }
 
 type Command struct {
@@ -41,6 +42,7 @@ func NewShell() *Shell {
 		shell.completer.Insert(builtin)
 	}
 	shell.execIndex = buildExecIndex(shell.completer)
+	shell.historyAppendIndex = make(map[string]int)
 	return shell
 }
 
