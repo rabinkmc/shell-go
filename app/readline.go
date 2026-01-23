@@ -4,21 +4,20 @@ import (
 	"bufio"
 	"fmt"
 	"golang.org/x/term"
-	"io"
 	"log"
 	"os"
 	"strings"
 )
 
 type ReadLine struct {
-	Buffer          []byte
-	Cursor          int
-	Completer       *Trie
-	TabPending      bool
-	CompletionLines int
+	buffer          []byte
+	cursor          int
+	completer       *Trie
+	tabPending      bool
+	completionLines int
 }
 
-func get_common_prefix(a, b string) string {
+func commonPrefix(a, b string) string {
 	n1 := len(a)
 	n2 := len(b)
 	n := min(n1, n2)
@@ -35,7 +34,7 @@ func get_common_prefix(a, b string) string {
 }
 
 func NewReadLine(completer *Trie) *ReadLine {
-	return &ReadLine{Completer: completer}
+	return &ReadLine{completer: completer}
 }
 
 func getTerminalWidth() int {
@@ -46,67 +45,67 @@ func getTerminalWidth() int {
 	return width
 }
 
-func (rl *ReadLine) Redraw() {
+func (rl *ReadLine) redraw() {
 	fmt.Print("\r\x1b[K$ ")
-	fmt.Print(string(rl.Buffer))
-	back := len(rl.Buffer) - rl.Cursor
+	fmt.Print(string(rl.buffer))
+	back := len(rl.buffer) - rl.cursor
 	if back > 0 {
 		fmt.Printf("\x1b[%dD", back)
 	}
 }
 
-func (rl *ReadLine) ClearScreen() {
+func (rl *ReadLine) clearScreen() {
 	fmt.Print("\x1b[2J\x1b[H")
-	rl.Redraw()
+	rl.redraw()
 }
 
-func (rl *ReadLine) Clear() {
-	rl.Buffer = []byte{}
-	rl.Cursor = 0
+func (rl *ReadLine) clear() {
+	rl.buffer = []byte{}
+	rl.cursor = 0
 }
 
-func (rl *ReadLine) Left() {
-	if rl.Cursor <= 0 {
+func (rl *ReadLine) left() {
+	if rl.cursor <= 0 {
 		return
 	}
-	rl.Cursor--
-	rl.Redraw()
+	rl.cursor--
+	rl.redraw()
 }
 
-func (rl *ReadLine) Right() {
-	if rl.Cursor >= len(rl.Buffer) {
+func (rl *ReadLine) right() {
+	if rl.cursor >= len(rl.buffer) {
 		return
 	}
-	rl.Cursor++
-	rl.Redraw()
+	rl.cursor++
+	rl.redraw()
 }
 
-func (rl *ReadLine) Pop() {
-	if rl.Cursor == 0 {
+func (rl *ReadLine) pop() {
+	if rl.cursor == 0 {
 		return
 	}
-	i := rl.Cursor - 1
-	rl.Buffer = append(rl.Buffer[:i], rl.Buffer[i+1:]...)
-	rl.Cursor--
-	rl.Redraw()
+	i := rl.cursor - 1
+	rl.buffer = append(rl.buffer[:i], rl.buffer[i+1:]...)
+	rl.cursor--
+	rl.redraw()
 }
 
-func (rl *ReadLine) Insert(b byte) {
-	i := rl.Cursor
-	rl.Buffer = append(rl.Buffer, 0)
-	copy(rl.Buffer[i+1:], rl.Buffer[i:])
-	rl.Buffer[i] = b
-	rl.Cursor++
-	rl.Redraw()
+func (rl *ReadLine) insert(b byte) {
+	i := rl.cursor
+	rl.buffer = append(rl.buffer, 0)
+	copy(rl.buffer[i+1:], rl.buffer[i:])
+	rl.buffer[i] = b
+	rl.cursor++
+	rl.redraw()
 }
 
 func (rl *ReadLine) currentWord() (start, end int) {
-	end = rl.Cursor
+	end = rl.cursor
 	start = end
 	isWordChar := func(b byte) bool {
 		return !(b == ' ' || b == '\t')
 	}
-	for start > 0 && isWordChar(rl.Buffer[start-1]) {
+	for start > 0 && isWordChar(rl.buffer[start-1]) {
 		start--
 	}
 	return start, end
@@ -119,38 +118,38 @@ func (rl *ReadLine) show_completions(options []string) {
 	fmt.Print(chars)
 	fmt.Print("\r\n")
 	width := getTerminalWidth()
-	rl.CompletionLines = (len(chars) + width - 1) / width
+	rl.completionLines = (len(chars) + width - 1) / width
 	// fmt.Print("\x1b8") // restore cursor position
-	rl.Redraw()
+	rl.redraw()
 }
 
 func (rl *ReadLine) clearCompletions() {
-	if rl.CompletionLines == 0 {
+	if rl.completionLines == 0 {
 		return
 	}
 	// move down to the line with options
 	fmt.Print("\x1b[1B") // move cursor down 1 line
-	for i := 0; i < rl.CompletionLines; i++ {
+	for i := 0; i < rl.completionLines; i++ {
 		fmt.Print("\r\x1b[K") // clear that line
 		fmt.Print("\x1b[1A")  // move cursor back up
 	}
 	fmt.Print("\r\x1b[K")
-	fmt.Printf("\r\x1b[%dC", rl.Cursor)
-	rl.CompletionLines = 0
+	fmt.Printf("\r\x1b[%dC", rl.cursor)
+	rl.completionLines = 0
 }
 
 func (rl *ReadLine) replace_cword(start int, end int, s string) {
-	after := string(rl.Buffer[end:])
-	rl.Buffer = append(rl.Buffer[:start], s...)
-	rl.Buffer = append(rl.Buffer, after...)
-	rl.Cursor = start + len(s)
+	after := string(rl.buffer[end:])
+	rl.buffer = append(rl.buffer[:start], s...)
+	rl.buffer = append(rl.buffer, after...)
+	rl.cursor = start + len(s)
 }
 
 func (rl *ReadLine) handleTab() {
 	start, end := rl.currentWord()
-	prefix := string(rl.Buffer[start:end])
+	prefix := string(rl.buffer[start:end])
 
-	prefix_root := rl.Completer.PrefixRoot(string(prefix))
+	prefix_root := rl.completer.PrefixRoot(string(prefix))
 	desc := []string{}
 	if prefix_root != nil {
 		desc = prefix_root.Descendants()
@@ -163,7 +162,7 @@ func (rl *ReadLine) handleTab() {
 		if lcp == "" {
 			lcp = option
 		} else {
-			lcp = get_common_prefix(lcp, option)
+			lcp = commonPrefix(lcp, option)
 		}
 	}
 	log.Println("cword", prefix, "options", options)
@@ -172,16 +171,16 @@ func (rl *ReadLine) handleTab() {
 		fmt.Print("\a")
 	case 1:
 		rl.replace_cword(start, end, options[0]+" ")
-		rl.Redraw()
+		rl.redraw()
 	default:
-		if rl.TabPending {
+		if rl.tabPending {
 			rl.show_completions(options)
-			rl.TabPending = false
+			rl.tabPending = false
 		} else {
-			rl.TabPending = true
+			rl.tabPending = true
 			fmt.Print("\a")
 			rl.replace_cword(start, end, lcp)
-			rl.Redraw()
+			rl.redraw()
 		}
 	}
 
@@ -196,7 +195,7 @@ func (rl *ReadLine) readline() (string, error) {
 	defer term.Restore(fd, oldState)
 
 	reader := bufio.NewReader(os.Stdin)
-	rl.Redraw()
+	rl.redraw()
 	for {
 		b, err := reader.ReadByte()
 		if err != nil {
@@ -204,12 +203,12 @@ func (rl *ReadLine) readline() (string, error) {
 		}
 		if b != '\t' {
 			rl.clearCompletions()
-			rl.TabPending = false
+			rl.tabPending = false
 		}
 		switch b {
 
 		case 0x0c: // Ctrl+L
-			rl.ClearScreen()
+			rl.clearScreen()
 		case '\x1b':
 			// handle escape sequences
 			b1, err := reader.ReadByte()
@@ -225,27 +224,27 @@ func (rl *ReadLine) readline() (string, error) {
 				case 'A':
 				case 'B':
 				case 'C':
-					rl.Right()
+					rl.right()
 				case 'D':
-					rl.Left()
+					rl.left()
 				}
 			}
 
 		case '\r', '\n':
 			fmt.Print("\r\n")
-			return string(rl.Buffer), nil
+			return string(rl.buffer), nil
 		case 0x04:
 			fmt.Print("\r\n")
-			return "", io.EOF
+			return "", ExitErrorShell
 		case 0x15:
-			rl.Clear()
-			rl.Redraw()
+			rl.clear()
+			rl.redraw()
 		case '\t':
 			rl.handleTab()
 		case 127, 8:
-			rl.Pop()
+			rl.pop()
 		default:
-			rl.Insert(b)
+			rl.insert(b)
 		}
 	}
 }

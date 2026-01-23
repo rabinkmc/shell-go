@@ -17,7 +17,7 @@ type ExecIndex struct {
 	byName map[string][]Executable
 }
 
-func BuildExecIndex(completer *Trie) *ExecIndex {
+func buildExecIndex(completer *Trie) *ExecIndex {
 	idx := &ExecIndex{
 		byName: make(map[string][]Executable),
 	}

@@ -1,113 +1,115 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"os"
-	"os/exec"
 )
 
-type Shell struct {
-	builtins   []string
-	exec_index *ExecIndex
-	completer  *Trie
+type IO struct {
+	stdin  io.Reader
+	stdout io.Writer
+	stderr io.Writer
 }
 
-type Redirection struct {
+type Shell struct {
+	builtins  map[string]BuiltinFunc
+	execIndex *ExecIndex
+	completer *Trie
+}
+
+type Command struct {
+	args   []string
+	stdin  io.Reader
 	stdout io.Writer
 	stderr io.Writer
 }
 
 func NewShell() *Shell {
 	completer := NewTrie()
-	builtins := []string{"exit", "echo", "type", "pwd", "cd"}
-	for _, builtin := range builtins {
+	builtins := make(map[string]BuiltinFunc)
+	shell := &Shell{builtins: make(map[string]BuiltinFunc)}
+	builtins["echo"] = shell.handleEcho
+	builtins["pwd"] = shell.handlePwd
+	builtins["type"] = shell.handleType
+	builtins["cd"] = shell.handleCd
+	builtins["exit"] = shell.handleExit
+	for builtin := range builtins {
 		completer.Insert(builtin)
 	}
-	exec_index := BuildExecIndex(completer)
+	execIndex := buildExecIndex(completer)
 	return &Shell{
-		builtins:   builtins,
-		exec_index: exec_index,
-		completer:  completer,
+		builtins:  builtins,
+		execIndex: execIndex,
+		completer: completer,
 	}
 }
 
 func (shell *Shell) findExecutable(cmd string) *Executable {
-	return shell.exec_index.Find(cmd)
+	return shell.execIndex.Find(cmd)
 }
 
-func (shell *Shell) redirection(args []string) ([]string, *Redirection, error) {
-	redirection := &Redirection{
+func redirection(args []string) ([]string, IO, error) {
+	io := IO{
 		stdout: os.Stdout,
 		stderr: os.Stderr,
+		stdin:  os.Stdin,
 	}
 	n := len(args)
 	if n < 2 {
-		return args, redirection, nil
+		return args, io, nil
 	}
 	switch args[n-2] {
 	case "1>", ">":
 		f, err := os.Create(args[n-1])
 		if err != nil {
-			return nil, redirection, err
+			return nil, io, err
 		}
-		redirection.stdout = f
-		return args[:n-2], redirection, nil
+		io.stdout = f
+		return args[:n-2], io, nil
 	case "2>":
 		f, err := os.Create(args[n-1])
 		if err != nil {
-			return nil, redirection, err
+			return nil, io, err
 		}
-		redirection.stderr = f
-		return args[:n-2], redirection, nil
+		io.stderr = f
+		return args[:n-2], io, nil
 	case "1>>", ">>":
 		f, err := os.OpenFile(args[n-1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
-			return nil, redirection, err
+			return nil, io, err
 		}
-		redirection.stdout = f
-		return args[:n-2], redirection, nil
+		io.stdout = f
+		return args[:n-2], io, nil
 	case "2>>":
 		f, err := os.OpenFile(args[n-1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
-			return nil, redirection, err
+			return nil, io, err
 		}
-		redirection.stderr = f
-		return args[:n-2], redirection, nil
+		io.stderr = f
+		return args[:n-2], io, nil
 	}
-	return args, redirection, nil
+	return args, io, nil
 }
 
-func (shell *Shell) runExecutable(
-	filepath string,
-	args []string,
-	stdout,
-	stderr io.Writer,
-) error {
-	cmd := exec.Command(filepath, args...)
-	cmd.Stderr = stderr
-	cmd.Stdout = stdout
-	cmd.Stdin = os.Stdin
-	return cmd.Run()
-}
-
-func argParser(arg_string string) []string {
-	n := len(arg_string)
+func parse(s string) []string {
+	n := len(s)
 	i := 0
-	inside_single_quote := false
-	inside_double_quote := false
+	in_single := false
+	in_double := false
 	var results []string
 	b := ""
 	for i < n {
-		ch := arg_string[i]
+		ch := s[i]
 		// if we are outside the quotes
-		if ch == '\\' && (!inside_double_quote && !inside_single_quote) {
-			b = b + string(arg_string[i+1])
+		if ch == '\\' && (!in_double && !in_single) {
+			b = b + string(s[i+1])
 			i = i + 2
 			continue
 		}
-		if ch == '\\' && inside_double_quote {
-			if arg_string[i+1] == '"' || arg_string[i+1] == '\\' {
-				b = b + string(arg_string[i+1])
+		if ch == '\\' && in_double {
+			if s[i+1] == '"' || s[i+1] == '\\' {
+				b = b + string(s[i+1])
 				i = i + 2
 				continue
 			}
@@ -118,24 +120,24 @@ func argParser(arg_string string) []string {
 			i = i + 1
 			continue
 		}
-		if ch == '\'' && !inside_double_quote {
-			inside_single_quote = !inside_single_quote
+		if ch == '\'' && !in_double {
+			in_single = !in_single
 			i = i + 1
 			continue
 		}
-		if ch == '"' && !inside_single_quote {
-			inside_double_quote = !inside_double_quote
+		if ch == '"' && !in_single {
+			in_double = !in_double
 			i = i + 1
 			continue
 		}
 		// now we have a space
-		if inside_single_quote || inside_double_quote {
+		if in_single || in_double {
 			b = b + string(ch)
 			i = i + 1
 		} else {
 			for (i < n) && (ch == ' ') {
 				i = i + 1
-				ch = arg_string[i]
+				ch = s[i]
 			}
 			results = append(results, b)
 			b = ""
@@ -145,4 +147,82 @@ func argParser(arg_string string) []string {
 		results = append(results, b)
 	}
 	return results
+}
+
+func splitOnPipe(args []string) [][]string {
+	res := [][]string{}
+	n := len(args)
+	curr := []string{}
+	for i := 0; i < n; i++ {
+		if args[i] == "|" {
+			res = append(res, curr)
+			curr = []string{}
+		} else {
+			curr = append(curr, args[i])
+		}
+	}
+	res = append(res, curr)
+	return res
+}
+
+func getCmds(args [][]string) ([]*Command, error) {
+	cmds := []*Command{}
+	for _, segment := range args {
+		params, io, err := redirection(segment)
+		if err != nil {
+			return nil, err
+		}
+		cmd := &Command{
+			args:   params,
+			stdout: io.stdout,
+			stderr: io.stderr,
+			stdin:  io.stdin,
+		}
+		cmds = append(cmds, cmd)
+	}
+	return cmds, nil
+}
+
+func wirePipes(cmds []*Command) {
+	n := len(cmds)
+	if n < 2 {
+		return
+	}
+	for i := 0; i < n-1; i++ {
+		r, w := io.Pipe()
+		cmds[i].stdout = w
+		cmds[i+1].stdin = r
+	}
+}
+
+func (s *Shell) isBuiltin(cmd string) bool {
+	_, exists := s.builtins[cmd]
+	return exists
+}
+
+func (s *Shell) Resolve(cmds []*Command) ([]*ExecUnit, error) {
+	runners := []Runner{}
+	execUnits := []*ExecUnit{}
+	for _, cmd := range cmds {
+		args := cmd.args
+		if len(args) == 0 {
+			return nil, nil
+		}
+
+		name := args[0]
+		if s.isBuiltin(name) {
+			runner := &BuiltinRunner{shell: s}
+			runners = append(runners, runner)
+			execUnits = append(execUnits, &ExecUnit{cmd, runner})
+		} else {
+			executable := s.execIndex.Find(name)
+			if executable == nil {
+				return nil, fmt.Errorf("%s: command not found", name)
+			}
+			runner := &ExecRunner{executable: executable}
+			runners = append(runners, runner)
+			execUnits = append(execUnits, &ExecUnit{cmd, runner})
+		}
+	}
+	return execUnits, nil
 }

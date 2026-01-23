@@ -2,13 +2,12 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"strings"
 )
 
-func log_to_file() {
+func main() {
 	file, err := os.OpenFile(
 		"app.log",
 		os.O_APPEND|os.O_CREATE|os.O_WRONLY,
@@ -22,55 +21,35 @@ func log_to_file() {
 	log.SetOutput(file)
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 
-}
-
-func main() {
-	log_to_file()
-
 	shell := NewShell()
 	for {
 		line, err := NewReadLine(shell.completer).readline()
-		if err == io.EOF {
+		if err == ExitErrorShell {
 			log.Println("eof encountered exiting")
 			break
 		}
 		if err != nil {
 			log.Fatalf("error encountered: %v\n", err)
 		}
-		line = strings.TrimSpace(line)
-		var args []string
-		args = argParser(line)
-		cmd := args[0]
 
-		args, redir, err := shell.redirection(args)
-		log.Println(args)
+		args := parse(strings.TrimSpace(line))
+		cmds, err := getCmds(splitOnPipe(args))
 		if err != nil {
-			log.Fatalf("err in redirection: %v", err)
+			log.Fatalf("err in pipe creation: %v", err)
 		}
-
-		if cmd == "exit" {
-			log.Println("exiting shell")
-			break
-		} else if cmd == "echo" {
-			shell.HandleEcho(args[1:], redir.stdout)
-		} else if cmd == "type" {
-			shell.HandleType(args[1:], redir.stdout, redir.stderr)
-		} else if cmd == "pwd" {
-			shell.HandlePwd(redir.stdout)
-		} else if cmd == "cd" {
-			shell.HandleCd(args[1], redir.stderr)
-		} else {
-			executable := shell.findExecutable(cmd)
-			if executable == nil {
-				fmt.Fprintln(redir.stdout, cmd+": command not found")
-			} else {
-				shell.runExecutable(
-					cmd,
-					args[1:],
-					redir.stdout,
-					redir.stderr,
-				)
-			}
+		execUnits, err := shell.Resolve(cmds)
+		if err != nil {
+			log.Printf("%v\n", err)
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			continue
+		}
+		wirePipes(cmds)
+		// for _, cmd := range cmds {
+		// 	log.Printf("%#v\n", cmd.args)
+		// }
+		err = executePipeline(execUnits)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%v", err)
 		}
 	}
 }

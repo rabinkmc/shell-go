@@ -1,65 +1,107 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
-func (shell *Shell) HandleEcho(args []string, stdout io.Writer) {
-	fmt.Fprintln(stdout, strings.Join(args, " "))
+var ExitErrorShell error = errors.New("Shell error exit")
+
+func hasPipedStdin(cmd *Command) bool {
+	_, ok := cmd.stdin.(*io.PipeReader)
+	return ok
 }
 
-func (shell *Shell) HandleType(
-	args []string,
-	stdout,
-	stderr io.Writer,
-) {
-	is_builtin := false
-	for i := range shell.builtins {
-		if shell.builtins[i] == args[0] {
-			is_builtin = true
-			break
-		}
+func drainStdin(cmd *Command) error {
+	if hasPipedStdin(cmd) {
+		_, err := io.Copy(io.Discard, cmd.stdin)
+		return err
 	}
+	return nil
+}
+
+type BuiltinFunc func(ctx context.Context, cmd *Command) error
+
+func (shell *Shell) handleEcho(
+	ctx context.Context,
+	cmd *Command,
+) error {
+	if hasPipedStdin(cmd) && len(cmd.args) == 1 {
+		_, err := io.Copy(cmd.stdout, cmd.stdin)
+		return err
+	}
+	if err := drainStdin(cmd); err != nil {
+		return err
+	}
+	fmt.Fprintln(cmd.stdout, strings.Join(cmd.args[1:], " "))
+	return nil
+}
+
+func (shell *Shell) handleType(
+	ctx context.Context,
+	cmd *Command,
+) error {
+	if err := drainStdin(cmd); err != nil {
+		return err
+	}
+	name := cmd.args[1]
+	_, is_builtin := shell.builtins[name]
 
 	if is_builtin {
-		fmt.Fprintf(stdout, "%s is a shell builtin\n", args[0])
-		return
+		fmt.Fprintf(cmd.stdout, "%s is a shell builtin\n", name)
+		return nil
 	}
-	cmd := args[0]
-	executable := shell.findExecutable(cmd)
-	if executable != nil {
-		fmt.Fprintf(stdout, "%s is %s\n", cmd, executable.Path)
-		return
-	} else {
-		fmt.Fprintf(stderr, "%s: not found\n", cmd)
+	executable := shell.findExecutable(name)
+	if executable == nil {
+		return fmt.Errorf("%s: not found\n", cmd)
 	}
+	fmt.Fprintf(cmd.stdout, "%s is %s\n", cmd, executable.Path)
+	return nil
 }
 
-func (shell *Shell) HandlePwd(stdout io.Writer) {
+func (shell *Shell) handlePwd(
+	ctx context.Context,
+	cmd *Command,
+) error {
+	if err := drainStdin(cmd); err != nil {
+		return err
+	}
 	wd, err := os.Getwd()
 	if err != nil {
-		log.Printf("error: %v", err)
+		return err
 	}
-	fmt.Fprintln(stdout, wd)
+	fmt.Fprintln(cmd.stdout, wd)
+	return nil
 }
 
-func (shell *Shell) HandleCd(path string, stderr io.Writer) {
+func (shell *Shell) handleCd(
+	ctx context.Context,
+	cmd *Command,
+) error {
 	homepath := os.Getenv("HOME")
+	path := cmd.args[0]
 	if path[0] == '~' {
 		if len(path) == 1 {
 			path = homepath
 		} else {
 			path = filepath.Join(os.Getenv("HOME"), path[1:])
 		}
-
 	}
 	err := os.Chdir(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "cd: %s: No such file or directory\n", path)
+		return fmt.Errorf("cd: %s: No such file or directory\n", path)
 	}
+	return nil
+}
+
+func (shell *Shell) handleExit(
+	ctx context.Context,
+	cmd *Command,
+) error {
+	return ExitErrorShell
 }
