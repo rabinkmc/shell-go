@@ -30,6 +30,7 @@ type Command struct {
 func NewShell() (*Shell, error) {
 	shell := &Shell{}
 	shell.completer = NewTrie()
+	// builtins
 	shell.builtins = make(map[string]BuiltinFunc)
 	shell.builtins["echo"] = shell.handleEcho
 	shell.builtins["pwd"] = shell.handlePwd
@@ -38,9 +39,11 @@ func NewShell() (*Shell, error) {
 	shell.builtins["exit"] = shell.handleExit
 	shell.builtins["history"] = shell.handleHistory
 	shell.history = []string{}
+	// add to prefix tree
 	for builtin := range shell.builtins {
 		shell.completer.Insert(builtin)
 	}
+	// build prefix tree from executable paths
 	shell.execIndex = buildExecIndex(shell.completer)
 	shell.historyAppendIndex = make(map[string]int)
 	hist_file := os.Getenv("HISTFILE")

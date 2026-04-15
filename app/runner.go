@@ -59,7 +59,6 @@ func executePipeline(execUnits []*ExecUnit) error {
 			}
 		}(eu.runner, eu.cmd)
 	}
-
 	wg.Wait()
 	close(errChan)
 	for err := range errChan {
